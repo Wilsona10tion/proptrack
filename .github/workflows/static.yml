@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Property Profit Tracker (ZAR)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f0f2f5; 
+            color: #1a1a1a;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        
+        /* TABS - WITH EDITABLE NAMES */
+        .tabs {
+            display: flex; 
+            background: #fff; 
+            padding: 0;
+            position: sticky; 
+            top: 0; 
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+        .tab {
+            flex: 1; 
+            min-width: 140px;
+            padding: 18px 10px; 
+            background: #fff; 
+            border: none; 
+            font-size: 14px; 
+            font-weight: 600;
+            cursor: pointer; 
+            transition: all 0.2s;
+            border-bottom: 4px solid transparent;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .tab.active { 
+            background: #f0f2f5; 
+            border-bottom: 4px solid #007bff;
+            color: #007bff;
+        }
+        .tab.profit { color: #28a745; }
+        .tab.loss { color: #dc3545; }
+        
+        .edit-btn {
+            font-size: 12px;
+            margin-left: 8px;
+            color: #999;
+        }
+        
+        /* EDIT MODE */
+        .tab-input {
+            background: transparent;
+            border: 2px solid #007bff;
+            padding: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            width: 100px;
+            border-radius: 4px;
+        }
+        
+        .tab-input:focus {
+            outline: none;
+        }
+        
+        .save-btn, .cancel-btn {
+            font-size: 12px;
+            margin-left: 5px;
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .save-btn { background: #28a745; color: white; }
+        .cancel-btn { background: #dc3545; color: white; }
+        
+        /* REST OF THE STYLES */
+        .container { max-width: 800px; margin: 20px auto; padding: 0 15px; }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .input-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        input, select {
+            padding: 14px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        button {
+            padding: 14px 24px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+        }
+        button:hover { transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        .profit-meter {
+            background: #fff;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .profit-amount {
+            font-size: 48px;
+            font-weight: 800;
+            margin: 10px 0;
+        }
+        .profit { color: #28a745; }
+        .loss { color: #dc3545; }
+        .breakdown {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .breakdown-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .breakdown-item .label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .breakdown-item .value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-top: 5px;
+        }
+        .entry-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .entry-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .entry-item.income {
+            border-left: 4px solid #28a745;
+        }
+        .entry-item.expense {
+            border-left: 4px solid #dc3545;
+        }
+        .rent-input {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .month-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <!-- TABS -->
+    <div class="tabs" id="tabs"></div>
+    
+    <!-- MAIN CONTENT -->
+    <div class="container">
+        <!-- CURRENT PROPERTY VIEW -->
+        <div id="property-view">
+            <!-- RENT INPUT -->
+            <div class="card">
+                <h3>Monthly Rent to Owner</h3>
+                <div class="rent-input">
+                    <input type="number" id="rent-input" placeholder="e.g., 8500" step="0.01">
+                    <button class="btn-primary" onclick="updateRent()">Set Rent</button>
+                </div>
+            </div>
+            
+            <!-- PROFIT METER -->
+            <div class="profit-meter">
+                <div class="label">Net Profit This Month</div>
+                <div class="profit-amount" id="profit-display">R0.00</div>
+                <div class="breakdown">
+                    <div class="breakdown-item">
+                        <div class="label">Income</div>
+                        <div class="value" id="income-display">R0</div>
+                    </div>
+                    <div class="breakdown-item">
+                        <div class="label">Expenses</div>
+                        <div class="value" id="expenses-display">R0</div>
+                    </div>
+                    <div class="breakdown-item">
+                        <div class="label">Rent Cost</div>
+                        <div class="value" id="rent-display">R0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- INCOME INPUT -->
+            <div class="card">
+                <h3>Add Income (Tenant Payments)</h3>
+                <div class="input-group">
+                    <input type="date" id="income-date" value="">
+                    <input type="number" id="income-amount" placeholder="Amount" step="0.01">
+                    <button class="btn-primary" onclick="addIncome()">Add</button>
+                </div>
+                <div class="entry-list" id="income-list"></div>
+            </div>
+            
+            <!-- EXPENSE INPUT -->
+            <div class="card">
+                <h3>Add Expense</h3>
+                <div class="input-group">
+                    <select id="expense-category">
+                        <option value="Electricity">⚡ Electricity</option>
+                        <option value="Laundry">🧺 Laundry</option>
+                        <option value="Damage">🔧 Damage Repair</option>
+                        <option value="Supplies">🧹 Supplies</option>
+                        <option value="Other">📦 Other</option>
+                    </select>
+                    <input type="number" id="expense-amount" placeholder="Amount" step="0.01">
+                    <button class="btn-primary" onclick="addExpense()">Add</button>
+                </div>
+                <div class="entry-list" id="expense-list"></div>
+            </div>
+        </div>
+        
+        <!-- MONTHLY OVERVIEW -->
+        <div id="overview-view" class="hidden">
+            <h2>Monthly Overview</h2>
+            <div class="month-selector">
+                <input type="month" id="overview-month" value="">
+                <button class="btn-primary" onclick="loadOverview()">View</button>
+            </div>
+            <div id="overview-content"></div>
+        </div>
+    </div>
+
+<script>
+// INITIALIZE PROPERTIES
+let PROPERTIES = ['Property 1', 'Property 2', 'Property 3', 'Property 4', 'Property 5', 'Property 6'];
+const STORAGE_KEY = 'propertyDataZAR';
+let currentProperty = 0;
+
+// LOAD DATA FROM LOCALSTORAGE
+function loadData() {
+    const data = localStorage.getItem(STORAGE_KEY);
+    if (data) {
+        const parsed = JSON.parse(data);
+        // Update PROPERTIES array with saved names
+        PROPERTIES = parsed.map(p => p.name);
+        return parsed;
+    }
+    return PROPERTIES.map(name => ({
+        name,
+        rent: 0,
+        entries: []
+    }));
+}
+
+// SAVE DATA
+function saveData(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    // Update PROPERTIES array
+    PROPERTIES = data.map(p => p.name);
+}
+
+// INIT TABS
+function initTabs() {
+    const tabsContainer = document.getElementById('tabs');
+    const data = loadData();
+    
+    // Add property tabs
+    data.forEach((property, index) => {
+        const tab = document.createElement('button');
+        tab.className = 'tab';
+        tab.dataset.index = index;
+        
+        // Create tab content container
+        const tabContent = document.createElement('span');
+        tabContent.className = 'tab-name';
+        tabContent.textContent = property.name;
+        
+        // Create edit button
+        const editBtn = document.createElement('span');
+        editBtn.className = 'edit-btn';
+        editBtn.textContent = '✏️';
+        editBtn.onclick = (e) => {
+            e.stopPropagation();
+            startEditTabName(index);
+        };
+        
+        tab.appendChild(tabContent);
+        tab.appendChild(editBtn);
+        tab.onclick = () => selectProperty(index);
+        tabsContainer.appendChild(tab);
+    });
+    
+    // Add overview tab
+    const overviewTab = document.createElement('button');
+    overviewTab.className = 'tab';
+    overviewTab.textContent = '📊 Overview';
+    overviewTab.onclick = () => showOverview();
+    tabsContainer.appendChild(overviewTab);
+    
+    // Set today's date
+    document.getElementById('income-date').valueAsDate = new Date();
+    document.getElementById('overview-month').value = new Date().toISOString().slice(0, 7);
+    
+    selectProperty(0);
+}
+
+// START EDITING TAB NAME
+function startEditTabName(index) {
+    const tab = document.querySelectorAll('.tab')[index];
+    const tabName = tab.querySelector('.tab-name');
+    const editBtn = tab.querySelector('.edit-btn');
+    
+    const currentName = PROPERTIES[index];
+    
+    // Create input
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'tab-input';
+    input.value = currentName;
+    
+    // Create save button
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'save-btn';
+    saveBtn.textContent = '✓';
+    saveBtn.onclick = (e) => {
+        e.stopPropagation();
+        saveTabName(index, input.value);
+    };
+    
+    // Create cancel button
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'cancel-btn';
+    cancelBtn.textContent = '✗';
+    cancelBtn.onclick = (e) => {
+        e.stopPropagation();
+        cancelEditTabName(index);
+    };
+    
+    // Replace content
+    tabName.style.display = 'none';
+    editBtn.style.display = 'none';
+    tab.appendChild(input);
+    tab.appendChild(saveBtn);
+    tab.appendChild(cancelBtn);
+    
+    input.focus();
+    input.select();
+    
+    // Save on Enter
+    input.onkeypress = (e) => {
+        if (e.key === 'Enter') {
+            saveTabName(index, input.value);
+        }
+    };
+}
+
+// SAVE TAB NAME
+function saveTabName(index, newName) {
+    if (!newName.trim()) return cancelEditTabName(index);
+    
+    const data = loadData();
+    data[index].name = newName.trim();
+    saveData(data);
+    
+    // Re-initialize tabs
+    document.getElementById('tabs').innerHTML = '';
+    initTabs();
+    
+    // Return to the same property
+    selectProperty(index);
+}
+
+// CANCEL EDIT TAB NAME
+function cancelEditTabName(index) {
+    // Re-initialize tabs
+    document.getElementById('tabs').innerHTML = '';
+    initTabs();
+    selectProperty(currentProperty);
+}
+
+// SELECT PROPERTY
+function selectProperty(index) {
+    currentProperty = index;
+    document.querySelectorAll('.tab').forEach((tab, i) => {
+        tab.classList.toggle('active', i === index);
+    });
+    
+    document.getElementById('property-view').classList.remove('hidden');
+    document.getElementById('overview-view').classList.add('hidden');
+    
+    loadPropertyView();
+}
+
+// LOAD PROPERTY VIEW
+function loadPropertyView() {
+    const data = loadData();
+    const property = data[currentProperty];
+    
+    // Load rent
+    document.getElementById('rent-input').value = property.rent || '';
+    
+    // Load entries for current month
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const monthlyEntries = property.entries.filter(e => e.date.startsWith(currentMonth));
+    
+    // Display income
+    const incomeList = document.getElementById('income-list');
+    incomeList.innerHTML = '';
+    monthlyEntries.filter(e => e.type === 'income').forEach((entry, i) => {
+        const div = document.createElement('div');
+        div.className = 'entry-item income';
+        div.innerHTML = `
+            <div><strong>${entry.date}</strong> - R${entry.amount.toFixed(2)}</div>
+            <button class="btn-danger" onclick="deleteEntry(${currentProperty}, '${entry.id}')">Delete</button>
+        `;
+        incomeList.appendChild(div);
+    });
+    
+    // Display expenses
+    const expenseList = document.getElementById('expense-list');
+    expenseList.innerHTML = '';
+    monthlyEntries.filter(e => e.type === 'expense').forEach(entry => {
+        const div = document.createElement('div');
+        div.className = 'entry-item expense';
+        div.innerHTML = `
+            <div><strong>${entry.date}</strong> [${entry.category}] - R${entry.amount.toFixed(2)}</div>
+            <button class="btn-danger" onclick="deleteEntry(${currentProperty}, '${entry.id}')">Delete</button>
+        `;
+        expenseList.appendChild(div);
+    });
+    
+    updateProfitDisplay();
+}
+
+// UPDATE PROFIT DISPLAY
+function updateProfitDisplay() {
+    const data = loadData();
+    const property = data[currentProperty];
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    
+    const monthlyEntries = property.entries.filter(e => e.date.startsWith(currentMonth));
+    const income = monthlyEntries.filter(e => e.type === 'income').reduce((sum, e) => sum + e.amount, 0);
+    const expenses = monthlyEntries.filter(e => e.type === 'expense').reduce((sum, e) => sum + e.amount, 0);
+    const rent = property.rent || 0;
+    const netProfit = income - expenses - rent;
+    
+    // Update display
+    document.getElementById('income-display').textContent = `R${income.toFixed(0)}`;
+    document.getElementById('expenses-display').textContent = `R${expenses.toFixed(0)}`;
+    document.getElementById('rent-display').textContent = `R${rent.toFixed(0)}`;
+    
+    const profitDisplay = document.getElementById('profit-display');
+    profitDisplay.textContent = `R${netProfit.toFixed(2)}`;
+    profitDisplay.className = `profit-amount ${netProfit >= 0 ? 'profit' : 'loss'}`;
+    
+    // Update tab color
+    const tab = document.querySelectorAll('.tab')[currentProperty];
+    tab.classList.remove('profit', 'loss');
+    if (monthlyEntries.length > 0) {
+        tab.classList.add(netProfit >= 0 ? 'profit' : 'loss');
+    }
+}
+
+// UPDATE RENT
+function updateRent() {
+    const data = loadData();
+    data[currentProperty].rent = parseFloat(document.getElementById('rent-input').value) || 0;
+    saveData(data);
+    updateProfitDisplay();
+}
+
+// ADD INCOME
+function addIncome() {
+    const date = document.getElementById('income-date').value;
+    const amount = parseFloat(document.getElementById('income-amount').value);
+    
+    if (!date || !amount) return alert('Please fill all fields');
+    
+    const data = loadData();
+    data[currentProperty].entries.push({
+        id: Date.now().toString(),
+        type: 'income',
+        date,
+        amount
+    });
+    
+    saveData(data);
+    document.getElementById('income-amount').value = '';
+    loadPropertyView();
+}
+
+// ADD EXPENSE
+function addExpense() {
+    const category = document.getElementById('expense-category').value;
+    const amount = parseFloat(document.getElementById('expense-amount').value);
+    
+    if (!amount) return alert('Please enter amount');
+    
+    const data = loadData();
+    data[currentProperty].entries.push({
+        id: Date.now().toString(),
+        type: 'expense',
+        date: new Date().toISOString().split('T')[0],
+        category,
+        amount
+    });
+    
+    saveData(data);
+    document.getElementById('expense-amount').value = '';
+    loadPropertyView();
+}
+
+// DELETE ENTRY (WORKS FOR BOTH INCOME AND EXPENSES)
+function deleteEntry(propertyIndex, entryId) {
+    if (!confirm('Delete this entry?')) return;
+    
+    const data = loadData();
+    data[propertyIndex].entries = data[propertyIndex].entries.filter(e => e.id !== entryId);
+    saveData(data);
+    loadPropertyView();
+}
+
+// SHOW OVERVIEW
+function showOverview() {
+    document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.tab')[6].classList.add('active');
+    
+    document.getElementById('property-view').classList.add('hidden');
+    document.getElementById('overview-view').classList.add('hidden');
+    document.getElementById('overview-view').classList.remove('hidden');
+    
+    loadOverview();
+}
+
+// LOAD OVERVIEW
+function loadOverview() {
+    const month = document.getElementById('overview-month').value;
+    const data = loadData();
+    
+    const overviewContent = document.getElementById('overview-content');
+    overviewContent.innerHTML = '';
+    
+    let totalProfit = 0;
+    
+    data.forEach(property => {
+        const monthlyEntries = property.entries.filter(e => e.date.startsWith(month));
+        const income = monthlyEntries.filter(e => e.type === 'income').reduce((sum, e) => sum + e.amount, 0);
+        const expenses = monthlyEntries.filter(e => e.type === 'expense').reduce((sum, e) => sum + e.amount, 0);
+        const netProfit = income - expenses - (property.rent || 0);
+        
+        totalProfit += netProfit;
+        
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+            <h3>${property.name}</h3>
+            <div class="breakdown">
+                <div class="breakdown-item">
+                    <div class="label">Income</div>
+                    <div class="value" style="color: #28a745;">R${income.toFixed(0)}</div>
+                </div>
+                <div class="breakdown-item">
+                    <div class="label">Expenses</div>
+                    <div class="value" style="color: #dc3545;">R${expenses.toFixed(0)}</div>
+                </div>
+                <div class="breakdown-item">
+                    <div class="label">Rent</div>
+                    <div class="value">R${(property.rent || 0).toFixed(0)}</div>
+                </div>
+                <div class="breakdown-item">
+                    <div class="label">Net</div>
+                    <div class="value" style="color: ${netProfit >= 0 ? '#28a745' : '#dc3545'};">
+                        R${netProfit.toFixed(0)}
+                    </div>
+                </div>
+            </div>
+        `;
+        overviewContent.appendChild(card);
+    });
+    
+    // Total summary
+    const totalCard = document.createElement('div');
+    totalCard.className = 'profit-meter';
+    totalCard.innerHTML = `
+        <div class="label">Total Profit for ${month}</div>
+        <div class="profit-amount ${totalProfit >= 0 ? 'profit' : 'loss'}">
+            R${totalProfit.toFixed(2)}
+        </div>
+    `;
+    overviewContent.appendChild(totalCard);
+}
+
+// INITIALIZE
+initTabs();
+</script>
+</body>
+</html>
